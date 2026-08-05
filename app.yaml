@@ -1,47 +1,16 @@
-# Databricks App Configuration
 command:
   - streamlit
   - run
   - app.py
 
-# ===========================================================================
-# 🔑 CREDENTIAL CONFIGURATION (Proof of Concept)
-# ===========================================================================
-# All credentials are stored in Databricks Secrets (scope: 'lakebase')
-# and injected as environment variables at runtime.
-#
-# Current credentials (for reference, see SECURITY.md):
-#   - Host: ep-billowing-shadow-d8fs5dsf.database.us-east-2.cloud.databricks.com
-#   - Database: databricks_postgres
-#   - User: access_db_support_ticket
-#   - Password: npg_2phvLNcmG4MB (stored in secrets, not here)
-#
-# To change credentials in the future:
-#   1. Update secrets: databricks secrets put-secret lakebase <key>
-#   2. Redeploy: databricks apps deploy support-ticketing-app
-#
-# No changes to this file are needed when updating credentials!
-# ===========================================================================
 env:
   - name: DB_HOST
-    valueFrom:
-      secretKeyRef:
-        scope: lakebase
-        key: db-host
+    value: ep-billowing-shadow-d8fs5dsf.database.us-east-2.cloud.databricks.com
   - name: DB_DATABASE
-    valueFrom:
-      secretKeyRef:
-        scope: lakebase
-        key: db-database
+    value: databricks_postgres
   - name: DB_USER
-    valueFrom:
-      secretKeyRef:
-        scope: lakebase
-        key: db-user
+    value: access_db_support_ticket
   - name: DB_PASSWORD
-    valueFrom:
-      secretKeyRef:
-        scope: lakebase
-        key: db-password
+    value: npg_2phvLNcmG4MB
   - name: DB_PORT
     value: "5432"

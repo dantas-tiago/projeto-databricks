@@ -11,6 +11,70 @@ st.set_page_config(
     layout="wide"
 )
 
+# Custom CSS for improved visual design
+st.markdown("""
+<style>
+    /* Main title styling */
+    h1 {
+        color: #1f77b4;
+        font-weight: 700;
+        padding-bottom: 10px;
+    }
+    
+    /* Metric cards styling */
+    [data-testid="stMetricValue"] {
+        font-size: 2rem;
+        font-weight: 700;
+    }
+    
+    /* Sidebar styling */
+    [data-testid="stSidebar"] {
+        background-color: #f8f9fa;
+    }
+    
+    /* Button styling */
+    .stButton>button {
+        border-radius: 8px;
+        font-weight: 500;
+        transition: all 0.3s;
+    }
+    
+    .stButton>button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    
+    /* Form styling */
+    .stTextInput>div>div>input,
+    .stTextArea>div>div>textarea,
+    .stSelectbox>div>div>select {
+        border-radius: 8px;
+    }
+    
+    /* Expander styling */
+    .streamlit-expanderHeader {
+        font-weight: 600;
+        font-size: 1.1rem;
+        border-radius: 8px;
+    }
+    
+    /* Success/Error message styling */
+    .stSuccess, .stError, .stWarning, .stInfo {
+        border-radius: 8px;
+        padding: 1rem;
+    }
+    
+    /* Card-like containers */
+    .ticket-card {
+        background-color: white;
+        border-radius: 12px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        margin-bottom: 1rem;
+    }
+</style>
+""", unsafe_allow_html=True)
+
 # Database connection configuration
 LAKEBASE_PROJECT = "support-ticketing-system"
 LAKEBASE_BRANCH = "production"
@@ -165,6 +229,30 @@ def update_ticket_status(ticket_id, new_status):
     conn.commit()
     cursor.close()
 
+def delete_ticket(ticket_id):
+    """Delete a ticket and all its messages"""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        # First delete all messages associated with the ticket
+        cursor.execute("""
+            DELETE FROM ticket_messages
+            WHERE ticket_id = %s
+        """, (ticket_id,))
+        
+        # Then delete the ticket itself
+        cursor.execute("""
+            DELETE FROM tickets
+            WHERE ticket_id = %s
+        """, (ticket_id,))
+        
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        raise e
+    finally:
+        cursor.close()
+
 # Main app layout
 st.title("🎫 Support Ticketing System")
 st.markdown("---")
@@ -254,17 +342,86 @@ if page == "View Tickets":
     if not tickets:
         st.warning("💭 No tickets found matching your filters. Try adjusting the filter criteria.")
     else:
-        # Display ticket statistics
-        col1, col2, col3 = st.columns(3)
+        # Enhanced ticket statistics with better visual cards
+        st.markdown("### 📊 Ticket Statistics")
+        
+        # Calculate statistics
+        total_tickets = len(tickets)
+        open_count = sum(1 for t in tickets if t[2] == 'open')
+        in_progress_count = sum(1 for t in tickets if t[2] == 'in_progress')
+        resolved_count = sum(1 for t in tickets if t[2] == 'resolved')
+        
+        high_priority = sum(1 for t in tickets if t[6] == 'high')
+        medium_priority = sum(1 for t in tickets if t[6] == 'medium')
+        low_priority = sum(1 for t in tickets if t[6] == 'low')
+        
+        # First row: Status metrics
+        col1, col2, col3, col4 = st.columns(4)
+        
         with col1:
-            open_count = sum(1 for t in tickets if t[2] == 'open')
-            st.metric("Open Tickets", open_count)
+            st.metric(
+                label="🔴 Open Tickets",
+                value=open_count,
+                delta=f"{(open_count/total_tickets*100):.0f}%" if total_tickets > 0 else "0%",
+                delta_color="inverse"
+            )
+        
         with col2:
-            in_progress_count = sum(1 for t in tickets if t[2] == 'in_progress')
-            st.metric("In Progress", in_progress_count)
+            st.metric(
+                label="🟡 In Progress",
+                value=in_progress_count,
+                delta=f"{(in_progress_count/total_tickets*100):.0f}%" if total_tickets > 0 else "0%",
+                delta_color="off"
+            )
+        
         with col3:
-            resolved_count = sum(1 for t in tickets if t[2] == 'resolved')
-            st.metric("Resolved", resolved_count)
+            st.metric(
+                label="🟢 Resolved",
+                value=resolved_count,
+                delta=f"{(resolved_count/total_tickets*100):.0f}%" if total_tickets > 0 else "0%",
+                delta_color="normal"
+            )
+        
+        with col4:
+            st.metric(
+                label="🎫 Total Tickets",
+                value=total_tickets
+            )
+        
+        # Second row: Priority metrics
+        st.markdown("")
+        col5, col6, col7, col8 = st.columns(4)
+        
+        with col5:
+            st.metric(
+                label="🔥 High Priority",
+                value=high_priority,
+                delta=f"{(high_priority/total_tickets*100):.0f}%" if total_tickets > 0 else "0%"
+            )
+        
+        with col6:
+            st.metric(
+                label="⚠️ Medium Priority",
+                value=medium_priority,
+                delta=f"{(medium_priority/total_tickets*100):.0f}%" if total_tickets > 0 else "0%"
+            )
+        
+        with col7:
+            st.metric(
+                label="🔵 Low Priority",
+                value=low_priority,
+                delta=f"{(low_priority/total_tickets*100):.0f}%" if total_tickets > 0 else "0%"
+            )
+        
+        with col8:
+            # Calculate resolution rate
+            resolution_rate = (resolved_count / total_tickets * 100) if total_tickets > 0 else 0
+            st.metric(
+                label="✅ Resolution Rate",
+                value=f"{resolution_rate:.0f}%",
+                delta="Target: 80%" if resolution_rate >= 80 else "Below target",
+                delta_color="normal" if resolution_rate >= 80 else "inverse"
+            )
         
         st.markdown("---")
         
@@ -343,23 +500,94 @@ if page == "View Tickets":
                                 st.rerun()
                             except Exception as e:
                                 st.error(f"❌ Failed to add message: {str(e)}")
+                
+                # Delete ticket section (Danger Zone)
+                st.markdown("---")
+                st.markdown("### ⚠️ Danger Zone")
+                
+                # Use columns for delete confirmation
+                col_del1, col_del2 = st.columns([3, 1])
+                
+                with col_del1:
+                    st.markdown("🗑️ **Delete this ticket permanently**")
+                    st.caption("This action cannot be undone. All messages will also be deleted.")
+                
+                with col_del2:
+                    # Two-step delete with confirmation
+                    if f"confirm_delete_{ticket_id}" not in st.session_state:
+                        st.session_state[f"confirm_delete_{ticket_id}"] = False
+                    
+                    if not st.session_state[f"confirm_delete_{ticket_id}"]:
+                        if st.button("🗑️ Delete Ticket", key=f"delete_btn_{ticket_id}", type="secondary"):
+                            st.session_state[f"confirm_delete_{ticket_id}"] = True
+                            st.rerun()
+                    else:
+                        st.warning("⚠️ Are you sure?")
+                        col_yes, col_no = st.columns(2)
+                        
+                        with col_yes:
+                            if st.button("✅ Yes, Delete", key=f"confirm_yes_{ticket_id}", type="primary"):
+                                try:
+                                    delete_ticket(ticket_id)
+                                    st.success(f"✅ Ticket #{ticket_id} deleted successfully!")
+                                    st.session_state[f"confirm_delete_{ticket_id}"] = False
+                                    st.rerun()
+                                except Exception as e:
+                                    st.error(f"❌ Failed to delete ticket: {str(e)}")
+                        
+                        with col_no:
+                            if st.button("❌ Cancel", key=f"confirm_no_{ticket_id}"):
+                                st.session_state[f"confirm_delete_{ticket_id}"] = False
+                                st.rerun()
 
 # Create New Ticket page
 elif page == "Create New Ticket":
     st.header("➕ Create New Support Ticket")
+    st.markdown("📝 Fill out the form below to submit a new support ticket. All fields marked with * are required.")
+    st.markdown("")
     
-    with st.form("create_ticket_form"):
-        title = st.text_input("Title *", placeholder="Brief description of the issue")
-        description = st.text_area("Description *", placeholder="Detailed description of the issue")
-        created_by = st.text_input("Your Email *", placeholder="your.email@company.com")
+    with st.form("create_ticket_form", clear_on_submit=True):
+        # Basic information section
+        st.markdown("#### 📝 Basic Information")
+        title = st.text_input(
+            "Title *", 
+            placeholder="Brief description of the issue (min. 5 characters)",
+            help="Provide a clear, concise title for your ticket"
+        )
+        
+        description = st.text_area(
+            "Description *", 
+            placeholder="Detailed description of the issue (min. 10 characters)\n\nInclude:\n- What happened\n- What you expected\n- Steps to reproduce (if applicable)",
+            height=150,
+            help="Be as detailed as possible to help us resolve your issue faster"
+        )
+        
+        created_by = st.text_input(
+            "Your Email *", 
+            placeholder="your.email@company.com",
+            help="We'll use this to contact you about your ticket"
+        )
+        
+        st.markdown("")
+        st.markdown("#### 🏷️ Classification")
         
         col1, col2 = st.columns(2)
         with col1:
-            priority = st.selectbox("Priority", ["low", "medium", "high"])
+            priority = st.selectbox(
+                "Priority", 
+                ["low", "medium", "high"],
+                index=1,  # Default to medium
+                help="🔵 Low: Can wait | ⚠️ Medium: Needs attention | 🔥 High: Urgent"
+            )
         with col2:
-            category = st.selectbox("Category", ["general", "access", "performance", "integration", "bug"])
+            category = st.selectbox(
+                "Category", 
+                ["general", "access", "performance", "integration", "bug"],
+                help="Select the category that best describes your issue"
+            )
         
-        submit = st.form_submit_button("Create Ticket")
+        st.markdown("")
+        submit = st.form_submit_button("✅ Create Ticket", type="primary", use_container_width=True)
         
         if submit:
             # Validation with detailed error messages

@@ -59,6 +59,16 @@ dmypy.json
 .env
 .env.local
 .env.*.local
+.env.production
+.env.development
+
+# Credentials and secrets (NEVER commit these)
+app.yaml.local
+app.yaml.dev
+**/credentials.json
+**/secrets.json
+**/config.local.*
+passwords.txt
 
 # Temporary files
 *.tmp

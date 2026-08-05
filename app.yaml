@@ -4,14 +4,8 @@ command:
   - run
   - app.py
 
-# Environment variables (Lakebase credentials)
-env:
-  - name: LAKEBASE_USER
-    value: "access_db_support_ticket"
-  - name: LAKEBASE_PASSWORD
-    value: "npg_2phvLNcmG4MB"
-
-# Lakebase resource configuration
+# Lakebase resource configuration with OAuth
+# The resource automatically injects secure connection credentials as environment variables
 resources:
   - name: support-ticketing-db
     lakebase:
@@ -19,3 +13,4 @@ resources:
       branch: production
       endpoint: primary
       database: databricks_postgres
+      # OAuth tokens are automatically generated - no hardcoded credentials needed

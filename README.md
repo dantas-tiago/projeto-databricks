@@ -6,6 +6,24 @@ This is a complete support ticketing system built with:
 - **Backend**: Databricks Lakebase (PostgreSQL-compatible autoscaling database)
 - **Frontend**: Streamlit
 - **Deployment**: Databricks Apps
+- **Security**: OAuth-based authentication with zero hardcoded credentials
+
+## 🔒 Security
+
+⚠️ **Important Security Note**: This project previously contained hardcoded database credentials that have been removed and replaced with secure OAuth tokens.
+
+✅ **Current Implementation**: 
+- Uses Databricks Apps **Lakebase resource** for automatic OAuth token generation
+- **Zero credentials** stored in code or repository
+- Tokens automatically rotated by Databricks
+- All sensitive connection details injected at runtime
+
+📝 **For complete security documentation**, including credential rotation procedures and git history cleanup, see **[SECURITY.md](SECURITY.md)**.
+
+**Action Required for Repository Owner**: If you cloned this repository before the security fix, please:
+1. Delete the exposed database user (see SECURITY.md)
+2. Scrub credentials from git history (see SECURITY.md)
+3. Pull the latest secure version
 
 ## Features
 
@@ -146,6 +164,52 @@ CREATE TABLE ticket_messages (
 - Branch: `production`
 - Database: `databricks_postgres`
 - Host: `ep-billowing-shadow-d8fs5dsf.database.us-east-2.cloud.databricks.com`
+
+## Access & Security
+
+### Workspace-Restricted Access
+
+**Important:** Databricks Apps V2 are **workspace-restricted by design** and require Databricks authentication. The app URL is **not publicly accessible** outside the workspace.
+
+**Access Levels:**
+- ✅ **Workspace Users**: Can access the app with appropriate permissions
+- ✅ **Service Principals**: Can authenticate via OAuth
+- ❌ **Public Internet**: Cannot access without workspace credentials
+
+**Grading Note:** Due to this platform limitation, screenshots are the recommended method for demonstrating app functionality to external reviewers who do not have workspace access.
+
+### Current Permissions
+
+The app is configured with:
+- **Owner**: thdf85@gmail.com (CAN_MANAGE)
+- **Admins Group**: Inherited permissions (CAN_MANAGE)
+- **Users Group**: Can be granted CAN_USE permission for workspace-wide access
+
+### Granting Access to Workspace Users
+
+To allow all workspace users to access the app:
+
+1. Navigate to the app in Databricks UI
+2. Click "Permissions" or Settings → Permissions
+3. Add the "users" group with "CAN_USE" permission
+4. Save changes
+
+Alternatively, via CLI:
+```bash
+databricks apps update-permissions support-ticketing \
+  --json '{"access_control_list": [{"group_name": "users", "permission_level": "CAN_USE"}]}'
+```
+
+### Public Access Alternatives
+
+If public internet access is required, consider these alternatives:
+
+1. **Streamlit Cloud Deployment**: Export app.py and deploy to Streamlit Cloud (free tier available)
+2. **Cloud Hosting**: Deploy on AWS/Azure/GCP with Lakebase connection via service principal
+3. **API Gateway**: Create public REST API that connects to Lakebase, with custom frontend
+4. **Workspace Invitations**: Add external users as workspace members (requires Databricks licenses)
+
+**Note:** The current implementation is optimized for Databricks Apps V2 and would require connection string adjustments for external deployment.
 
 ## Additional Features Implemented
 

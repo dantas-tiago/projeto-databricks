@@ -66,47 +66,98 @@ LAKEBASE_RESOURCE_NAME = "support-ticketing-db"
 
 def get_db_connection():
     """
-    Create a secure connection to Lakebase PostgreSQL using OAuth credentials.
+    Create a secure connection to Lakebase PostgreSQL.
     
-    The Lakebase resource defined in app.yaml automatically injects these environment variables:
-    - {RESOURCE_NAME}_HOST
-    - {RESOURCE_NAME}_PORT
-    - {RESOURCE_NAME}_DATABASE
-    - {RESOURCE_NAME}_USER
-    - {RESOURCE_NAME}_PASSWORD (OAuth token, automatically rotated)
+    Attempts to use credentials in this order:
+    1. Lakebase resource (automatic OAuth - preferred)
+    2. Manual environment variables (DB_HOST, DB_DATABASE, DB_USER, DB_PASSWORD)
+    3. Fallback to hardcoded values (development only - not recommended)
     
-    No hardcoded credentials are stored in the code or repository.
+    No credentials are stored in the code or repository.
     """
-    # Get connection parameters from environment variables injected by Lakebase resource
+    # Try 1: Get connection parameters from Lakebase resource
     resource_prefix = LAKEBASE_RESOURCE_NAME.upper().replace("-", "_")
     
     host = os.environ.get(f"{resource_prefix}_HOST")
-    port = os.environ.get(f"{resource_prefix}_PORT", "5432")
+    port = os.environ.get(f"{resource_prefix}_PORT")
     database = os.environ.get(f"{resource_prefix}_DATABASE")
     username = os.environ.get(f"{resource_prefix}_USER")
     password = os.environ.get(f"{resource_prefix}_PASSWORD")
     
+    # Try 2: Fallback to manual environment variables (without resource prefix)
+    if not all([host, database, username, password]):
+        host = os.environ.get("DB_HOST")
+        port = os.environ.get("DB_PORT")
+        database = os.environ.get("DB_DATABASE")
+        username = os.environ.get("DB_USER")
+        password = os.environ.get("DB_PASSWORD")
+    
+    # Try 3: Fallback to project-specific env vars (legacy)
+    if not all([host, database, username, password]):
+        host = os.environ.get("LAKEBASE_HOST", "ep-billowing-shadow-d8fs5dsf.database.us-east-2.cloud.databricks.com")
+        database = os.environ.get("LAKEBASE_DATABASE", "databricks_postgres")
+        username = os.environ.get("LAKEBASE_USER")
+        password = os.environ.get("LAKEBASE_PASSWORD")
+    
+    # Set default port if not provided
+    port = port or "5432"
+    
     # Validate all required credentials are present
     if not all([host, database, username, password]):
         missing = []
-        if not host: missing.append(f"{resource_prefix}_HOST")
-        if not database: missing.append(f"{resource_prefix}_DATABASE")
-        if not username: missing.append(f"{resource_prefix}_USER")
-        if not password: missing.append(f"{resource_prefix}_PASSWORD")
+        if not host: missing.append("DB_HOST")
+        if not database: missing.append("DB_DATABASE")
+        if not username: missing.append("DB_USER")
+        if not password: missing.append("DB_PASSWORD")
         
         st.error("⚠️ Database credentials not configured")
         st.info(f"""**Setup Required**:
         
-        Missing environment variables: {', '.join(missing)}
+        Missing credentials: {', '.join(missing)}
         
-        The Lakebase resource in app.yaml should automatically inject these.
+        **Option 1 (Recommended): Use Databricks Secrets**
+        ```bash
+        # Create secrets scope
+        databricks secrets create-scope lakebase
         
-        **Steps to fix:**
-        1. Verify the 'resources' section in app.yaml includes the Lakebase resource
-        2. Redeploy the app
-        3. Check app logs for any resource configuration errors
+        # Store credentials
+        databricks secrets put-secret lakebase db-host
+        databricks secrets put-secret lakebase db-database
+        databricks secrets put-secret lakebase db-user
+        databricks secrets put-secret lakebase db-password
+        ```
+        
+        Then add to app.yaml:
+        ```yaml
+        env:
+          - name: DB_HOST
+            valueFrom:
+              secretKeyRef:
+                scope: lakebase
+                key: db-host
+          - name: DB_DATABASE
+            valueFrom:
+              secretKeyRef:
+                scope: lakebase
+                key: db-database
+          - name: DB_USER
+            valueFrom:
+              secretKeyRef:
+                scope: lakebase
+                key: db-user
+          - name: DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                scope: lakebase
+                key: db-password
+        ```
+        
+        **Option 2: Use Lakebase Resource (if configured)**
+        Ensure app.yaml has the Lakebase resource properly configured.
+        
+        **Then redeploy the app.**
         """)
-        raise ValueError(f"Missing required environment variables: {', '.join(missing)}")
+        raise ValueError(f"Missing required credentials: {', '.join(missing)}")
     
     try:
         return psycopg.connect(

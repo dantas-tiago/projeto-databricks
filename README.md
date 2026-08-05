@@ -359,6 +359,57 @@ This would make it a production-ready support system where tickets can be proper
     └── ticket_messages table
 ```
 
+## 🚫 Troubleshooting
+
+### ❌ "Database credentials not configured" Error
+
+If you see this error after restarting your app:
+
+```
+⚠️ Database credentials not configured
+Missing environment variables: DB_HOST, DB_DATABASE, DB_USER, DB_PASSWORD
+```
+
+**Quick Fix**: Your credentials need to be configured in Databricks Secrets.
+
+🚀 **See [QUICKSTART.md](QUICKSTART.md)** for detailed step-by-step instructions.
+
+**TL;DR:**
+```bash
+# Option 1: Automated setup
+./setup_secrets.sh
+
+# Option 2: Python setup
+python setup_secrets.py
+
+# Option 3: Manual CLI
+databricks secrets create-scope lakebase
+echo "your_host" | databricks secrets put-secret lakebase db-host
+echo "your_database" | databricks secrets put-secret lakebase db-database
+echo "your_user" | databricks secrets put-secret lakebase db-user
+echo "your_password" | databricks secrets put-secret lakebase db-password
+
+# Then redeploy
+databricks apps deploy support-ticketing-app
+databricks apps start support-ticketing-app
+```
+
+### Other Common Issues
+
+**App won't start after deployment:**
+- Check logs: `databricks apps logs support-ticketing-app`
+- Verify secrets exist: `databricks secrets list --scope lakebase`
+- Try force redeploy: `databricks apps deploy support-ticketing-app --force`
+
+**Connection timeouts:**
+- Verify Lakebase endpoint is running
+- Check network connectivity from Databricks workspace
+- Ensure database user has proper permissions
+
+**See Also:**
+- 🔒 [SECURITY.md](SECURITY.md) - Security documentation and credential rotation
+- 🚀 [QUICKSTART.md](QUICKSTART.md) - Detailed setup and troubleshooting guide
+
 ## Additional Notes
 
 - The app uses connection caching (`@st.cache_resource`) to reuse database connections

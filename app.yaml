@@ -4,13 +4,28 @@ command:
   - run
   - app.py
 
-# Lakebase resource configuration with OAuth
-# The resource automatically injects secure connection credentials as environment variables
-resources:
-  - name: support-ticketing-db
-    lakebase:
-      project: support-ticketing-system
-      branch: production
-      endpoint: primary
-      database: databricks_postgres
-      # OAuth tokens are automatically generated - no hardcoded credentials needed
+# Environment variables from Databricks Secrets
+# Credentials are stored securely in Databricks Secrets and injected at runtime
+env:
+  - name: DB_HOST
+    valueFrom:
+      secretKeyRef:
+        scope: lakebase
+        key: db-host
+  - name: DB_DATABASE
+    valueFrom:
+      secretKeyRef:
+        scope: lakebase
+        key: db-database
+  - name: DB_USER
+    valueFrom:
+      secretKeyRef:
+        scope: lakebase
+        key: db-user
+  - name: DB_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        scope: lakebase
+        key: db-password
+  - name: DB_PORT
+    value: "5432"

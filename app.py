@@ -64,16 +64,36 @@ BRAZIL_BLUE = "#002776"
 # Lakebase resource name from app.yaml
 LAKEBASE_RESOURCE_NAME = "support-ticketing-db"
 
+# ============================================================================
+# 🔑 CREDENTIAL CONFIGURATION (Proof of Concept)
+# ============================================================================
+# Current credentials are stored in Databricks Secrets (scope: 'lakebase')
+#
+# To change credentials in the future:
+# 1. Update Databricks Secrets:
+#    databricks secrets put-secret lakebase db-host
+#    databricks secrets put-secret lakebase db-user
+#    databricks secrets put-secret lakebase db-password
+#
+# 2. Redeploy the app:
+#    databricks apps deploy support-ticketing-app
+#    databricks apps start support-ticketing-app
+#
+# No code changes required - credentials are loaded from environment variables
+# See SECURITY.md for detailed instructions
+# ============================================================================
+
 def get_db_connection():
     """
     Create a secure connection to Lakebase PostgreSQL.
     
-    Attempts to use credentials in this order:
-    1. Lakebase resource (automatic OAuth - preferred)
-    2. Manual environment variables (DB_HOST, DB_DATABASE, DB_USER, DB_PASSWORD)
-    3. Fallback to hardcoded values (development only - not recommended)
+    Credentials are loaded from environment variables (injected by Databricks Secrets).
+    Attempts multiple sources in order of preference:
+    1. Lakebase resource env vars (SUPPORT_TICKETING_DB_*)
+    2. Manual env vars (DB_HOST, DB_USER, DB_PASSWORD, etc.)
+    3. Legacy env vars (LAKEBASE_HOST, LAKEBASE_USER, etc.)
     
-    No credentials are stored in the code or repository.
+    No credentials are stored in this code - all are injected at runtime.
     """
     # Try 1: Get connection parameters from Lakebase resource
     resource_prefix = LAKEBASE_RESOURCE_NAME.upper().replace("-", "_")

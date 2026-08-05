@@ -1,0 +1,21 @@
+# Databricks App Configuration
+command:
+  - streamlit
+  - run
+  - app.py
+
+# Environment variables (Lakebase credentials)
+env:
+  - name: LAKEBASE_USER
+    value: "access_db_support_ticket"
+  - name: LAKEBASE_PASSWORD
+    value: "npg_2phvLNcmG4MB"
+
+# Lakebase resource configuration
+resources:
+  - name: support-ticketing-db
+    lakebase:
+      project: support-ticketing-system
+      branch: production
+      endpoint: primary
+      database: databricks_postgres

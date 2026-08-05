@@ -1,0 +1,25 @@
+[project]
+name = "support-ticketing-system"
+version = "1.0.0"
+description = "Support ticketing system powered by Databricks Lakebase"
+requires-python = ">=3.11"
+dependencies = [
+    "streamlit>=1.30.0",
+    "psycopg[binary]>=3.1.0",
+    "databricks-sdk>=0.118.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+dev-dependencies = []
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W"]
+ignore = ["E501"]  # Line too long (handled by formatter)

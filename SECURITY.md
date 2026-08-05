@@ -59,28 +59,28 @@ The app now uses the **Databricks Apps Lakebase resource** which:
 
 #### 1. Rotate/Disable Exposed Credentials
 
-The password `npg_2phvLNcmG4MB` was committed to git history and must be considered compromised.
+The password \`npg_2phvLNcmG4MB\` was committed to git history and must be considered compromised.
 
 **Via Databricks CLI:**
-```bash
+\`\`\`bash
 # Disable the exposed database user
-databricks lakebase database-users delete \
-  --project support-ticketing-system \
-  --branch production \
+databricks lakebase database-users delete \\
+  --project support-ticketing-system \\
+  --branch production \\
   --user access_db_support_ticket
 
 # Create a new user (if needed for manual access)
-databricks lakebase database-users create \
-  --project support-ticketing-system \
-  --branch production \
-  --user new_secure_user \
+databricks lakebase database-users create \\
+  --project support-ticketing-system \\
+  --branch production \\
+  --user new_secure_user \\
   --password <generate-new-secure-password>
-```
+\`\`\`
 
 **Via Databricks UI:**
-1. Navigate to Lakebase project `support-ticketing-system`
+1. Navigate to Lakebase project \`support-ticketing-system\`
 2. Go to "Database Users" tab
-3. Delete user `access_db_support_ticket`
+3. Delete user \`access_db_support_ticket\`
 4. Create new user if needed (for manual admin access)
 
 #### 2. Scrub Git History
@@ -88,7 +88,7 @@ databricks lakebase database-users create \
 The password exists in git history and must be removed.
 
 **Option A: Using BFG Repo-Cleaner (Recommended)**
-```bash
+\`\`\`bash
 # Install BFG
 brew install bfg  # macOS
 # or download from: https://rtyley.github.io/bfg-repo-cleaner/
@@ -104,15 +104,15 @@ bfg --replace-text passwords.txt
 git reflog expire --expire=now --all
 git gc --prune=now --aggressive
 git push --force
-```
+\`\`\`
 
 **passwords.txt:**
-```
+\`\`\`
 npg_2phvLNcmG4MB=>***REMOVED***
-```
+\`\`\`
 
 **Option B: Using git-filter-repo**
-```bash
+\`\`\`bash
 # Install git-filter-repo
 pip install git-filter-repo
 
@@ -124,12 +124,12 @@ git filter-repo --replace-text passwords.txt
 
 # Force push
 git push --force --all
-```
+\`\`\`
 
 #### 3. Update All Local Clones
 
 After force-pushing cleaned history, all team members must:
-```bash
+\`\`\`bash
 # Backup local work
 git stash
 
@@ -143,7 +143,7 @@ cd <repo>
 
 # Restore local work
 git stash pop  # if needed
-```
+\`\`\`
 
 ---
 
@@ -156,7 +156,7 @@ git stash pop  # if needed
 - **Use service principals** for programmatic access
 - **Enable audit logging** to track access
 - **Review permissions regularly**
-- **Use `.gitignore`** for local config files
+- **Use \`.gitignore\`** for local config files
 
 ### ❌ Don't
 
@@ -164,15 +164,15 @@ git stash pop  # if needed
 - **Never hardcode credentials** in source code
 - **Never share OAuth tokens** via chat/email
 - **Never use production credentials** in development
-- **Never commit `.env` files** with real credentials
+- **Never commit \`.env\` files** with real credentials
 
 ---
 
 ## 🔍 Security Checklist
 
-- [x] Removed hardcoded credentials from `app.yaml`
+- [x] Removed hardcoded credentials from \`app.yaml\`
 - [x] Configured Lakebase resource with OAuth
-- [x] Updated `app.py` to use environment variables
+- [x] Updated \`app.py\` to use environment variables
 - [ ] **Rotated/disabled exposed database user**
 - [ ] **Scrubbed credentials from git history**
 - [ ] Updated all team member clones

@@ -2,78 +2,63 @@ import streamlit as st
 import psycopg
 import os
 import re
-from datetime import datetime
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+from datetime import datetime, timedelta
+from collections import Counter
 
 # Page configuration
 st.set_page_config(
-    page_title="Support Ticketing System",
+    page_title="Support Ticketing System 🇧🇷",
     page_icon="🎫",
     layout="wide"
 )
 
-# Custom CSS for improved visual design
+# LinkedIn profile link in top-right corner
 st.markdown("""
 <style>
-    /* Main title styling */
-    h1 {
-        color: #1f77b4;
-        font-weight: 700;
-        padding-bottom: 10px;
-    }
-    
-    /* Metric cards styling */
-    [data-testid="stMetricValue"] {
-        font-size: 2rem;
-        font-weight: 700;
-    }
-    
-    /* Sidebar styling */
-    [data-testid="stSidebar"] {
-        background-color: #f8f9fa;
-    }
-    
-    /* Button styling */
-    .stButton>button {
+    .linkedin-icon {
+        position: fixed;
+        top: 70px;
+        right: 20px;
+        z-index: 999;
+        background-color: #0077B5;
         border-radius: 8px;
-        font-weight: 500;
-        transition: all 0.3s;
+        padding: 10px 15px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        transition: all 0.3s ease;
     }
-    
-    .stButton>button:hover {
+    .linkedin-icon:hover {
+        background-color: #005885;
         transform: translateY(-2px);
-        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.25);
     }
-    
-    /* Form styling */
-    .stTextInput>div>div>input,
-    .stTextArea>div>div>textarea,
-    .stSelectbox>div>div>select {
-        border-radius: 8px;
-    }
-    
-    /* Expander styling */
-    .streamlit-expanderHeader {
+    .linkedin-icon a {
+        color: white;
+        text-decoration: none;
         font-weight: 600;
-        font-size: 1.1rem;
-        border-radius: 8px;
-    }
-    
-    /* Success/Error message styling */
-    .stSuccess, .stError, .stWarning, .stInfo {
-        border-radius: 8px;
-        padding: 1rem;
-    }
-    
-    /* Card-like containers */
-    .ticket-card {
-        background-color: white;
-        border-radius: 12px;
-        padding: 1.5rem;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
     }
 </style>
+
+<div class="linkedin-icon">
+    <a href="https://www.linkedin.com/in/tiago-h-dantas/" target="_blank">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="white">
+            <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/>
+        </svg>
+        LinkedIn
+    </a>
+</div>
 """, unsafe_allow_html=True)
+
+# Brazilian color scheme
+BRAZIL_GREEN = "#009B3A"
+BRAZIL_YELLOW = "#FFDF00"
+BRAZIL_BLUE = "#002776"
 
 # Database connection configuration
 LAKEBASE_PROJECT = "support-ticketing-system"
@@ -229,38 +214,14 @@ def update_ticket_status(ticket_id, new_status):
     conn.commit()
     cursor.close()
 
-def delete_ticket(ticket_id):
-    """Delete a ticket and all its messages"""
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    try:
-        # First delete all messages associated with the ticket
-        cursor.execute("""
-            DELETE FROM ticket_messages
-            WHERE ticket_id = %s
-        """, (ticket_id,))
-        
-        # Then delete the ticket itself
-        cursor.execute("""
-            DELETE FROM tickets
-            WHERE ticket_id = %s
-        """, (ticket_id,))
-        
-        conn.commit()
-    except Exception as e:
-        conn.rollback()
-        raise e
-    finally:
-        cursor.close()
-
-# Main app layout
-st.title("🎫 Support Ticketing System")
+# Main app layout with Brazilian colors
+st.markdown(f"<h1 style='color: {BRAZIL_BLUE};'>🎫 Support Ticketing System 🇧🇷</h1>", unsafe_allow_html=True)
 st.markdown("---")
 
 # Sidebar for navigation and filters
 with st.sidebar:
-    st.header("Navigation")
-    page = st.radio("Go to", ["View Tickets", "Create New Ticket"])
+    st.markdown("### 🇧🇷 Navigation")
+    page = st.radio("Go to", ["View Tickets", "Create New Ticket", "📊 Management Dashboard"])
     
     st.markdown("---")
     
@@ -342,86 +303,17 @@ if page == "View Tickets":
     if not tickets:
         st.warning("💭 No tickets found matching your filters. Try adjusting the filter criteria.")
     else:
-        # Enhanced ticket statistics with better visual cards
-        st.markdown("### 📊 Ticket Statistics")
-        
-        # Calculate statistics
-        total_tickets = len(tickets)
-        open_count = sum(1 for t in tickets if t[2] == 'open')
-        in_progress_count = sum(1 for t in tickets if t[2] == 'in_progress')
-        resolved_count = sum(1 for t in tickets if t[2] == 'resolved')
-        
-        high_priority = sum(1 for t in tickets if t[6] == 'high')
-        medium_priority = sum(1 for t in tickets if t[6] == 'medium')
-        low_priority = sum(1 for t in tickets if t[6] == 'low')
-        
-        # First row: Status metrics
-        col1, col2, col3, col4 = st.columns(4)
-        
+        # Display ticket statistics
+        col1, col2, col3 = st.columns(3)
         with col1:
-            st.metric(
-                label="🔴 Open Tickets",
-                value=open_count,
-                delta=f"{(open_count/total_tickets*100):.0f}%" if total_tickets > 0 else "0%",
-                delta_color="inverse"
-            )
-        
+            open_count = sum(1 for t in tickets if t[2] == 'open')
+            st.metric("Open Tickets", open_count)
         with col2:
-            st.metric(
-                label="🟡 In Progress",
-                value=in_progress_count,
-                delta=f"{(in_progress_count/total_tickets*100):.0f}%" if total_tickets > 0 else "0%",
-                delta_color="off"
-            )
-        
+            in_progress_count = sum(1 for t in tickets if t[2] == 'in_progress')
+            st.metric("In Progress", in_progress_count)
         with col3:
-            st.metric(
-                label="🟢 Resolved",
-                value=resolved_count,
-                delta=f"{(resolved_count/total_tickets*100):.0f}%" if total_tickets > 0 else "0%",
-                delta_color="normal"
-            )
-        
-        with col4:
-            st.metric(
-                label="🎫 Total Tickets",
-                value=total_tickets
-            )
-        
-        # Second row: Priority metrics
-        st.markdown("")
-        col5, col6, col7, col8 = st.columns(4)
-        
-        with col5:
-            st.metric(
-                label="🔥 High Priority",
-                value=high_priority,
-                delta=f"{(high_priority/total_tickets*100):.0f}%" if total_tickets > 0 else "0%"
-            )
-        
-        with col6:
-            st.metric(
-                label="⚠️ Medium Priority",
-                value=medium_priority,
-                delta=f"{(medium_priority/total_tickets*100):.0f}%" if total_tickets > 0 else "0%"
-            )
-        
-        with col7:
-            st.metric(
-                label="🔵 Low Priority",
-                value=low_priority,
-                delta=f"{(low_priority/total_tickets*100):.0f}%" if total_tickets > 0 else "0%"
-            )
-        
-        with col8:
-            # Calculate resolution rate
-            resolution_rate = (resolved_count / total_tickets * 100) if total_tickets > 0 else 0
-            st.metric(
-                label="✅ Resolution Rate",
-                value=f"{resolution_rate:.0f}%",
-                delta="Target: 80%" if resolution_rate >= 80 else "Below target",
-                delta_color="normal" if resolution_rate >= 80 else "inverse"
-            )
+            resolved_count = sum(1 for t in tickets if t[2] == 'resolved')
+            st.metric("Resolved", resolved_count)
         
         st.markdown("---")
         
@@ -500,94 +392,23 @@ if page == "View Tickets":
                                 st.rerun()
                             except Exception as e:
                                 st.error(f"❌ Failed to add message: {str(e)}")
-                
-                # Delete ticket section (Danger Zone)
-                st.markdown("---")
-                st.markdown("### ⚠️ Danger Zone")
-                
-                # Use columns for delete confirmation
-                col_del1, col_del2 = st.columns([3, 1])
-                
-                with col_del1:
-                    st.markdown("🗑️ **Delete this ticket permanently**")
-                    st.caption("This action cannot be undone. All messages will also be deleted.")
-                
-                with col_del2:
-                    # Two-step delete with confirmation
-                    if f"confirm_delete_{ticket_id}" not in st.session_state:
-                        st.session_state[f"confirm_delete_{ticket_id}"] = False
-                    
-                    if not st.session_state[f"confirm_delete_{ticket_id}"]:
-                        if st.button("🗑️ Delete Ticket", key=f"delete_btn_{ticket_id}", type="secondary"):
-                            st.session_state[f"confirm_delete_{ticket_id}"] = True
-                            st.rerun()
-                    else:
-                        st.warning("⚠️ Are you sure?")
-                        col_yes, col_no = st.columns(2)
-                        
-                        with col_yes:
-                            if st.button("✅ Yes, Delete", key=f"confirm_yes_{ticket_id}", type="primary"):
-                                try:
-                                    delete_ticket(ticket_id)
-                                    st.success(f"✅ Ticket #{ticket_id} deleted successfully!")
-                                    st.session_state[f"confirm_delete_{ticket_id}"] = False
-                                    st.rerun()
-                                except Exception as e:
-                                    st.error(f"❌ Failed to delete ticket: {str(e)}")
-                        
-                        with col_no:
-                            if st.button("❌ Cancel", key=f"confirm_no_{ticket_id}"):
-                                st.session_state[f"confirm_delete_{ticket_id}"] = False
-                                st.rerun()
 
 # Create New Ticket page
 elif page == "Create New Ticket":
     st.header("➕ Create New Support Ticket")
-    st.markdown("📝 Fill out the form below to submit a new support ticket. All fields marked with * are required.")
-    st.markdown("")
     
-    with st.form("create_ticket_form", clear_on_submit=True):
-        # Basic information section
-        st.markdown("#### 📝 Basic Information")
-        title = st.text_input(
-            "Title *", 
-            placeholder="Brief description of the issue (min. 5 characters)",
-            help="Provide a clear, concise title for your ticket"
-        )
-        
-        description = st.text_area(
-            "Description *", 
-            placeholder="Detailed description of the issue (min. 10 characters)\n\nInclude:\n- What happened\n- What you expected\n- Steps to reproduce (if applicable)",
-            height=150,
-            help="Be as detailed as possible to help us resolve your issue faster"
-        )
-        
-        created_by = st.text_input(
-            "Your Email *", 
-            placeholder="your.email@company.com",
-            help="We'll use this to contact you about your ticket"
-        )
-        
-        st.markdown("")
-        st.markdown("#### 🏷️ Classification")
+    with st.form("create_ticket_form"):
+        title = st.text_input("Title *", placeholder="Brief description of the issue")
+        description = st.text_area("Description *", placeholder="Detailed description of the issue")
+        created_by = st.text_input("Your Email *", placeholder="your.email@company.com")
         
         col1, col2 = st.columns(2)
         with col1:
-            priority = st.selectbox(
-                "Priority", 
-                ["low", "medium", "high"],
-                index=1,  # Default to medium
-                help="🔵 Low: Can wait | ⚠️ Medium: Needs attention | 🔥 High: Urgent"
-            )
+            priority = st.selectbox("Priority", ["low", "medium", "high"])
         with col2:
-            category = st.selectbox(
-                "Category", 
-                ["general", "access", "performance", "integration", "bug"],
-                help="Select the category that best describes your issue"
-            )
+            category = st.selectbox("Category", ["general", "access", "performance", "integration", "bug"])
         
-        st.markdown("")
-        submit = st.form_submit_button("✅ Create Ticket", type="primary", use_container_width=True)
+        submit = st.form_submit_button("Create Ticket")
         
         if submit:
             # Validation with detailed error messages
@@ -607,4 +428,273 @@ elif page == "Create New Ticket":
                     st.balloons()
                 except Exception as e:
                     st.error(f"❌ Failed to create ticket: {str(e)}")
-                    st.info("💡 Tip: Make sure you're connected to the database and have proper permissions.")
+
+# Management Dashboard page
+elif page == "📊 Management Dashboard":
+    st.markdown(f"<h2 style='color: {BRAZIL_BLUE};'>📊 Ticket Management Dashboard</h2>", unsafe_allow_html=True)
+    st.markdown("🇧🇷 **Executive dashboard with complete system overview**")
+    st.markdown("")
+    
+    # Load all tickets for analysis
+    tickets = load_tickets()
+    
+    if not tickets:
+        st.warning("💭 No tickets found in the system. Create some tickets to see statistics.")
+    else:
+        # Convert to DataFrame for easier analysis
+        df = pd.DataFrame(tickets, columns=['ticket_id', 'title', 'status', 'created_by', 'created_at', 'description', 'priority', 'category'])
+        df['created_at'] = pd.to_datetime(df['created_at'])
+        
+        # === TOP METRICS ===
+        st.markdown(f"### 🎯 Key Metrics")
+        col1, col2, col3, col4, col5 = st.columns(5)
+        
+        total_tickets = len(df)
+        open_tickets = len(df[df['status'] == 'open'])
+        in_progress = len(df[df['status'] == 'in_progress'])
+        resolved = len(df[df['status'] == 'resolved'])
+        high_priority = len(df[df['priority'] == 'high'])
+        
+        with col1:
+            st.metric(
+                label="🎫 Total Tickets",
+                value=total_tickets
+            )
+        
+        with col2:
+            st.metric(
+                label="🔴 Open",
+                value=open_tickets,
+                delta=f"{(open_tickets/total_tickets*100):.0f}%"
+            )
+        
+        with col3:
+            st.metric(
+                label="🟡 In Progress",
+                value=in_progress,
+                delta=f"{(in_progress/total_tickets*100):.0f}%"
+            )
+        
+        with col4:
+            st.metric(
+                label="🟢 Resolved",
+                value=resolved,
+                delta=f"{(resolved/total_tickets*100):.0f}%"
+            )
+        
+        with col5:
+            st.metric(
+                label="🔥 High Priority",
+                value=high_priority,
+                delta="Attention!" if high_priority > 0 else "OK"
+            )
+        
+        st.markdown("---")
+        
+        # === CHARTS ROW 1 ===
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            # Status Distribution Pie Chart
+            st.markdown(f"#### 📊 Distribution by Status")
+            status_counts = df['status'].value_counts()
+            
+            fig_status = go.Figure(data=[go.Pie(
+                labels=['Open', 'In Progress', 'Resolved'],
+                values=[status_counts.get('open', 0), status_counts.get('in_progress', 0), status_counts.get('resolved', 0)],
+                hole=0.4,
+                marker=dict(
+                    colors=[BRAZIL_BLUE, BRAZIL_YELLOW, BRAZIL_GREEN]
+                ),
+                textinfo='label+percent+value',
+                textfont_size=14
+            )])
+            
+            fig_status.update_layout(
+                showlegend=True,
+                height=400,
+                margin=dict(t=30, b=0, l=0, r=0)
+            )
+            
+            st.plotly_chart(fig_status, use_container_width=True)
+        
+        with col2:
+            # Priority Distribution Bar Chart
+            st.markdown(f"#### 🔥 Distribution by Priority")
+            priority_counts = df['priority'].value_counts()
+            
+            fig_priority = go.Figure(data=[go.Bar(
+                x=['High', 'Medium', 'Low'],
+                y=[priority_counts.get('high', 0), priority_counts.get('medium', 0), priority_counts.get('low', 0)],
+                marker=dict(
+                    color=[BRAZIL_BLUE, BRAZIL_YELLOW, BRAZIL_GREEN],
+                    line=dict(color='white', width=2)
+                ),
+                text=[priority_counts.get('high', 0), priority_counts.get('medium', 0), priority_counts.get('low', 0)],
+                textposition='auto',
+                textfont=dict(size=16, color='white')
+            )])
+            
+            fig_priority.update_layout(
+                showlegend=False,
+                height=400,
+                margin=dict(t=30, b=50, l=50, r=0),
+                xaxis_title="Priority",
+                yaxis_title="Quantity"
+            )
+            
+            st.plotly_chart(fig_priority, use_container_width=True)
+        
+        st.markdown("---")
+        
+        # === CHARTS ROW 2 ===
+        col3, col4 = st.columns(2)
+        
+        with col3:
+            # Category Distribution
+            st.markdown(f"#### 🏷️ Distribution by Category")
+            category_counts = df['category'].value_counts()
+            
+            fig_category = go.Figure(data=[go.Bar(
+                y=category_counts.index.str.capitalize(),
+                x=category_counts.values,
+                orientation='h',
+                marker=dict(
+                    color=BRAZIL_GREEN,
+                    line=dict(color=BRAZIL_BLUE, width=1)
+                ),
+                text=category_counts.values,
+                textposition='auto'
+            )])
+            
+            fig_category.update_layout(
+                showlegend=False,
+                height=400,
+                margin=dict(t=30, b=50, l=120, r=0),
+                xaxis_title="Quantity",
+                yaxis_title="Category"
+            )
+            
+            st.plotly_chart(fig_category, use_container_width=True)
+        
+        with col4:
+            # Tickets over time
+            st.markdown(f"#### 📈 Tickets ao Longo do Tempo")
+            
+            # Group by date
+            df['date'] = df['created_at'].dt.date
+            tickets_by_date = df.groupby('date').size().reset_index(name='count')
+            tickets_by_date['date'] = pd.to_datetime(tickets_by_date['date'])
+            
+            fig_timeline = go.Figure()
+            
+            fig_timeline.add_trace(go.Scatter(
+                x=tickets_by_date['date'],
+                y=tickets_by_date['count'],
+                mode='lines+markers',
+                name='Tickets',
+                line=dict(color=BRAZIL_BLUE, width=3),
+                marker=dict(size=8, color=BRAZIL_YELLOW, line=dict(color=BRAZIL_BLUE, width=2)),
+                fill='tozeroy',
+                fillcolor=f'rgba(0, 155, 58, 0.2)'  # Light green fill
+            ))
+            
+            fig_timeline.update_layout(
+                showlegend=False,
+                height=400,
+                margin=dict(t=30, b=50, l=50, r=0),
+                xaxis_title="Date",
+                yaxis_title="Number of Tickets"
+            )
+            
+            st.plotly_chart(fig_timeline, use_container_width=True)
+        
+        st.markdown("---")
+        
+        # === DETAILED STATISTICS TABLE ===
+        st.markdown(f"### 📊 Detailed Statistics")
+        
+        col5, col6, col7 = st.columns(3)
+        
+        with col5:
+            st.markdown("**📄 By Status**")
+            status_stats = df['status'].value_counts().to_frame()
+            status_stats.columns = ['Quantity']
+            status_stats.index = status_stats.index.str.capitalize()
+            status_stats['Percentage'] = (status_stats['Quantity'] / total_tickets * 100).round(1).astype(str) + '%'
+            st.dataframe(status_stats, use_container_width=True)
+        
+        with col6:
+            st.markdown("**🔥 By Priority**")
+            priority_stats = df['priority'].value_counts().to_frame()
+            priority_stats.columns = ['Quantity']
+            priority_stats.index = priority_stats.index.str.capitalize()
+            priority_stats['Percentage'] = (priority_stats['Quantity'] / total_tickets * 100).round(1).astype(str) + '%'
+            st.dataframe(priority_stats, use_container_width=True)
+        
+        with col7:
+            st.markdown("**🏷️ By Category**")
+            category_stats = df['category'].value_counts().to_frame()
+            category_stats.columns = ['Quantity']
+            category_stats.index = category_stats.index.str.capitalize()
+            category_stats['Percentage'] = (category_stats['Quantity'] / total_tickets * 100).round(1).astype(str) + '%'
+            st.dataframe(category_stats, use_container_width=True)
+        
+        st.markdown("---")
+        
+        # === TOP CREATORS ===
+        st.markdown(f"### 👥 Top 5 Ticket Creators")
+        top_creators = df['created_by'].value_counts().head(5).to_frame()
+        top_creators.columns = ['Tickets Created']
+        top_creators.index.name = 'Email'
+        
+        fig_creators = go.Figure(data=[go.Bar(
+            x=top_creators.index,
+            y=top_creators['Tickets Created'],
+            marker=dict(
+                color=[BRAZIL_GREEN, BRAZIL_YELLOW, BRAZIL_BLUE, BRAZIL_GREEN, BRAZIL_YELLOW][:len(top_creators)],
+                line=dict(color='white', width=2)
+            ),
+            text=top_creators['Tickets Created'],
+            textposition='auto'
+        )])
+        
+        fig_creators.update_layout(
+            showlegend=False,
+            height=350,
+            xaxis_title="User",
+            yaxis_title="Number of Tickets"
+        )
+        
+        st.plotly_chart(fig_creators, use_container_width=True)
+        
+        # === KEY INSIGHTS ===
+        st.markdown("---")
+        st.markdown(f"### 💡 Key Insights")
+        
+        insights_col1, insights_col2 = st.columns(2)
+        
+        with insights_col1:
+            days_span = max(1, (df['created_at'].max() - df['created_at'].min()).days)
+            avg_tickets_per_day = len(df) / days_span
+            resolution_rate = (resolved / total_tickets * 100) if total_tickets > 0 else 0
+            
+            st.info(f"""
+            📊 **Daily Average**: {avg_tickets_per_day:.1f} tickets per day
+            
+            ✅ **Resolution Rate**: {resolution_rate:.1f}%
+            
+            🔥 **Critical Tickets**: {high_priority} high priority
+            """)
+        
+        with insights_col2:
+            most_common_category = df['category'].mode()[0] if len(df) > 0 else 'N/A'
+            most_active_user = df['created_by'].mode()[0] if len(df) > 0 else 'N/A'
+            
+            st.success(f"""
+            🏷️ **Most Common Category**: {most_common_category.capitalize()}
+            
+            👤 **Most Active User**: {most_active_user}
+            
+            📅 **Period Analyzed**: {days_span} days
+            """)
